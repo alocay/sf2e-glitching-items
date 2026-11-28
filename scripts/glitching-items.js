@@ -1,5 +1,6 @@
 // Glitching Items — Foundry VTT v12–v14, SF2e
-// Mark an item with a Glitching N trait (registered by this module in module.json).
+// Mark an item with the Glitching trait (registered by this module in module.json). Its
+// glitching value N is stored in flags.sf2e-glitching-items.value and set on the item sheet.
 // The item's name shows the value automatically, e.g. "Battery (Glitching 2)".
 // When the item is used, a DC (5 + N) flat check is rolled in chat.
 //  - Critical success: the item's glitching value drops by 1 (trait removed at 0).
@@ -13,14 +14,13 @@
 import {
   lowerSaveDcLabel, isItemDescriptionCard, glitchingLinks, lowerInlineCheckDcs
 } from "./card-edits.js";
+import { MODULE_ID, readGlitch, glitchChanges, migrateSource, syncedName } from "./glitch-data.js";
 
-const MODULE_ID = "sf2e-glitching-items";
 const DEBOUNCE_MS = 4000;          // duplicate item/activation cards within this window count once
 const DELETED_CAP = 50;            // deleted glitching items remembered (until reload)
 const recent = new Map();
 const deleted = new Map();         // uuid -> { source, actor }
 
-const TRAIT = /^glitching-(\d+)$/;
 const RESTORE_BUTTON_RE = /<button\b[^>]*\bdata-glitch-restore\b[^>]*>[\s\S]*?<\/button>/;
 // Buttons hidden from players on a critically failed card (Apply Damage/Healing is drawn at render time).
 const CRIT_FAIL_BUTTONS = ".damage-application, [data-action='roll-area-save'], [data-action='roll-area-damage']";
@@ -43,6 +43,9 @@ Hooks.once("init", () => {
     default: true
   });
 
+  const mod = game.modules.get(MODULE_ID);
+  if (mod) mod.api = { getGlitch, setGlitch, adjustGlitch };
+
   // v13+ passes an HTMLElement to renderChatMessageHTML; v12 passes jQuery to renderChatMessage.
   if (foundry.utils.isNewerVersion(game.version, "13")) {
     Hooks.on("renderChatMessageHTML", (message, html) => onRenderMessage(message, html));
@@ -53,22 +56,34 @@ Hooks.once("init", () => {
 
 const setting = (key) => game.settings.get(MODULE_ID, key);
 
-// Returns { n, trait } from the item's Glitching N trait, or null.
-function glitchInfo(item) {
-  if (!item) return null;
-  const traits = item.system?.traits?.value ?? [];
-  for (const t of traits) {
-    const m = String(t).match(TRAIT);
-    if (m) return { n: Number(m[1]), trait: t };
-  }
-  return null;
+// ---------------------------------------------------------------------------
+// Glitching value: the Glitching trait marks the item, the value lives in a module flag.
+// ---------------------------------------------------------------------------
+
+/** The item's glitching value, 0 when it isn't glitching. */
+function getGlitch(item) {
+  if (!item) return 0;
+  return readGlitch(item.system?.traits?.value ?? [], item.flags?.[MODULE_ID]?.value);
 }
 
-// Is "glitching-N" a trait the system knows about?
-function traitExists(slug) {
-  const cfg = CONFIG[game.system.id.toUpperCase()] ?? CONFIG.PF2E ?? {};
-  return ["weaponTraits", "equipmentTraits", "consumableTraits", "armorTraits", "shieldTraits"]
-    .some((k) => cfg[k] && slug in cfg[k]);
+/** Set the item's glitching value. 0 or less removes the Glitching trait. The name follows. */
+async function setGlitch(item, n) {
+  if (!item || item.glitchDeleted) return;
+  const c = glitchChanges(item.system?.traits?.value ?? [], n);
+  await item.update({ "system.traits.value": c.traits, [`flags.${MODULE_ID}.value`]: c.value });
+}
+
+/** Raise (delta > 0) or lower (delta < 0) the item's glitching value. */
+async function adjustGlitch(item, delta) {
+  const n = getGlitch(item);
+  if (n === 0 && delta <= 0) return;
+  await setGlitch(item, n + delta);
+}
+
+// Returns { n } for a glitching item, or null.
+function glitchInfo(item) {
+  const n = getGlitch(item);
+  return n ? { n } : null;
 }
 
 function findItem(message) {
@@ -374,11 +389,13 @@ function addManualCheckButton(message, root) {
 async function rollManualCheck(message, link) {
   const item = link.itemUuid ? fromUuidSync(link.itemUuid) : null;
   const name = foundry.utils.escapeHTML(item?.name ?? "Glitching item");
-  const { roll, dc, deg, outcome } = await rollCheck(link.n);
+  // A value on the link itself (glitching-N), else the item's value, else 1.
+  const n = link.n ?? (getGlitch(item) || 1);
+  const { roll, dc, deg, outcome } = await rollCheck(n);
   await roll.toMessage({
     speaker: ChatMessage.getSpeaker(),
-    flavor: checkFlavor({ n: link.n, name, dc, outcome }),
-    flags: { [MODULE_ID]: { check: true, manual: { promptId: message.id, n: link.n, itemUuid: link.itemUuid, deg } } }
+    flavor: checkFlavor({ n, name, dc, outcome }),
+    flags: { [MODULE_ID]: { check: true, manual: { promptId: message.id, n, itemUuid: link.itemUuid, deg } } }
   });
 }
 
@@ -438,62 +455,79 @@ async function lowerItemGlitch(item, info) {
       const data = item.toObject();
       delete data._id;
       data.system.quantity = 1;
-      lowerGlitch(data, info, n);
+      const c = glitchChanges(data.system.traits?.value ?? [], n - 1);
+      data.system.traits ??= {};
+      data.system.traits.value = c.traits;
+      foundry.utils.setProperty(data, `flags.${MODULE_ID}.value`, c.value);
+      data.name = syncedName(data.name, c.value ?? 0);
       await item.update({ "system.quantity": qty - 1 });
       await Item.implementation.create(data, { parent: item.actor ?? null });
     } else {
-      const data = { name: item.name, system: { traits: { value: [...(item.system.traits?.value ?? [])] } } };
-      lowerGlitch(data, info, n);
-      await item.update({ "system.traits.value": data.system.traits.value });
+      await setGlitch(item, n - 1);
     }
   } catch (err) {
     console.error(`${MODULE_ID} | couldn't lower the glitching value`, err);
   }
 }
 
-/** Lower the glitching value by 1 on item source data. The name follows via the hooks below. */
-function lowerGlitch(data, info, n) {
-  const lower = `glitching-${n - 1}`;
-  const traits = (data.system.traits?.value ?? []).filter((t) => t !== info.trait);
-  if (n > 1 && traitExists(lower)) traits.push(lower);
-  data.system.traits ??= {};
-  data.system.traits.value = traits;
-  // Rename the source data too, so a split-off copy is created with the right name
-  if (data.name !== undefined) data.name = syncedName(data.name, traits);
-}
-
 // ---------------------------------------------------------------------------
-// Keep " (Glitching N)" at the end of the name of any item with a Glitching N trait.
-// The trait is the source of truth; the name just shows it.
+// Keep " (Glitching N)" at the end of the name of any glitching item.
+// The trait and flag are the source of truth; the name just shows the value.
+// Items still using the old Glitching 1-5 traits are converted on creation and on load.
 // ---------------------------------------------------------------------------
-const SUFFIX_RE = /\s*\(\s*glitching(?:[\s-]*\d+)?\s*\)\s*$/i;
-
-function glitchLevel(traits) {
-  if (!Array.isArray(traits)) return 0;
-  for (const t of traits) {
-    const m = String(t).match(TRAIT);
-    if (m) return Number(m[1]);
-  }
-  return 0;
-}
-
-function syncedName(name, traits) {
-  const base = String(name ?? "").replace(SUFFIX_RE, "");
-  const n = glitchLevel(traits);
-  return n ? `${base} (Glitching ${n})` : base;
-}
+const sourceGlitch = (source) => readGlitch(source?.system?.traits?.value ?? [], source?.flags?.[MODULE_ID]?.value);
 
 Hooks.on("preCreateItem", (item) => {
-  const name = syncedName(item.name, item._source.system?.traits?.value);
-  if (name !== item.name) item.updateSource({ name });
+  const migration = migrateSource(item._source);
+  if (migration) item.updateSource(migration);
+  const name = syncedName(item._source.name, sourceGlitch(item._source));
+  if (name !== item._source.name) item.updateSource({ name });
 });
 
 Hooks.on("preUpdateItem", (item, changes) => {
-  const traits =
-    foundry.utils.getProperty(changes, "system.traits.value") ??
-    changes["system.traits.value"] ??
-    item.system?.traits?.value;
-  const currentName = changes.name ?? item.name;
-  const name = syncedName(currentName, traits);
-  if (name !== currentName) changes.name = name;
+  // The item as it will be after this update (covers updates that only touch the flag).
+  const after = foundry.utils.mergeObject(item.toObject(), foundry.utils.expandObject(changes), { inplace: false });
+  const name = syncedName(after.name, sourceGlitch(after));
+  if (name !== after.name) changes.name = name;
 });
+
+Hooks.once("ready", () => {
+  if (!game.users.activeGM?.isSelf) return;
+  migrateWorld().catch((err) => console.error(`${MODULE_ID} | migration failed`, err));
+});
+
+/** Convert every item still using the old Glitching 1-5 traits (world, actors, unlinked tokens). */
+async function migrateWorld() {
+  const updatesFor = (items) => {
+    const out = [];
+    for (const item of items ?? []) {
+      const migration = migrateSource(item._source);
+      if (!migration) continue;
+      const n = migration[`flags.${MODULE_ID}.value`] ?? 0;
+      out.push({ _id: item.id, ...migration, name: syncedName(item.name, n) });
+    }
+    return out;
+  };
+  let count = 0;
+  const run = async (label, fn) => {
+    try { count += await fn(); } catch (err) { console.error(`${MODULE_ID} | couldn't migrate ${label}`, err); }
+  };
+
+  await run("world items", async () => {
+    const updates = updatesFor(game.items);
+    if (updates.length) await Item.implementation.updateDocuments(updates);
+    return updates.length;
+  });
+  const actors = [...game.actors];
+  for (const scene of game.scenes) {
+    for (const token of scene.tokens) if (!token.actorLink && token.actor) actors.push(token.actor);
+  }
+  for (const actor of actors) {
+    await run(actor.name, async () => {
+      const updates = updatesFor(actor.items);
+      if (updates.length) await actor.updateEmbeddedDocuments("Item", updates);
+      return updates.length;
+    });
+  }
+  if (count) console.log(`${MODULE_ID} | migrated ${count} glitching items`);
+}

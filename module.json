@@ -28,47 +28,15 @@
     "sf2e-glitching-items": {
       "pf2e-homebrew": {
         "weaponTraits": {
-          "glitching-1": {
-            "label": "Glitching 1",
-            "description": "<p>This item has the glitching 1 condition. Each time it's used, attempt a DC 6 flat check. Critical success: glitching value drops by 1. Success: works normally. Failure: item penalty of 1 to checks and DCs for this use. Critical failure: the item doesn't function and the actions are lost.</p>"
-          },
-          "glitching-2": {
-            "label": "Glitching 2",
-            "description": "<p>This item has the glitching 2 condition. Each time it's used, attempt a DC 7 flat check. Critical success: glitching value drops by 1. Success: works normally. Failure: item penalty of 2 to checks and DCs for this use. Critical failure: the item doesn't function and the actions are lost.</p>"
-          },
-          "glitching-3": {
-            "label": "Glitching 3",
-            "description": "<p>This item has the glitching 3 condition. Each time it's used, attempt a DC 8 flat check. Critical success: glitching value drops by 1. Success: works normally. Failure: item penalty of 3 to checks and DCs for this use. Critical failure: the item doesn't function and the actions are lost.</p>"
-          },
-          "glitching-4": {
-            "label": "Glitching 4",
-            "description": "<p>This item has the glitching 4 condition. Each time it's used, attempt a DC 9 flat check. Critical success: glitching value drops by 1. Success: works normally. Failure: item penalty of 4 to checks and DCs for this use. Critical failure: the item doesn't function and the actions are lost.</p>"
-          },
-          "glitching-5": {
-            "label": "Glitching 5",
-            "description": "<p>This item has the glitching 5 condition. Each time it's used, attempt a DC 10 flat check. Critical success: glitching value drops by 1. Success: works normally. Failure: item penalty of 5 to checks and DCs for this use. Critical failure: the item doesn't function and the actions are lost.</p>"
+          "glitching": {
+            "label": "Glitching",
+            "description": "<p>This item has the glitching condition. Each time it's used, attempt a DC 5 + glitching value flat check. Critical success: glitching value drops by 1. Success: works normally. Failure: item penalty equal to the glitching value to checks and DCs for this use. Critical failure: the item doesn't function and the actions are lost.</p>"
           }
         },
         "equipmentTraits": {
-          "glitching-1": {
-            "label": "Glitching 1",
-            "description": "<p>This item has the glitching 1 condition. Each time it's used, attempt a DC 6 flat check. Critical success: glitching value drops by 1. Success: works normally. Failure: item penalty of 1 to checks and DCs for this use. Critical failure: the item doesn't function and the actions are lost.</p>"
-          },
-          "glitching-2": {
-            "label": "Glitching 2",
-            "description": "<p>This item has the glitching 2 condition. Each time it's used, attempt a DC 7 flat check. Critical success: glitching value drops by 1. Success: works normally. Failure: item penalty of 2 to checks and DCs for this use. Critical failure: the item doesn't function and the actions are lost.</p>"
-          },
-          "glitching-3": {
-            "label": "Glitching 3",
-            "description": "<p>This item has the glitching 3 condition. Each time it's used, attempt a DC 8 flat check. Critical success: glitching value drops by 1. Success: works normally. Failure: item penalty of 3 to checks and DCs for this use. Critical failure: the item doesn't function and the actions are lost.</p>"
-          },
-          "glitching-4": {
-            "label": "Glitching 4",
-            "description": "<p>This item has the glitching 4 condition. Each time it's used, attempt a DC 9 flat check. Critical success: glitching value drops by 1. Success: works normally. Failure: item penalty of 4 to checks and DCs for this use. Critical failure: the item doesn't function and the actions are lost.</p>"
-          },
-          "glitching-5": {
-            "label": "Glitching 5",
-            "description": "<p>This item has the glitching 5 condition. Each time it's used, attempt a DC 10 flat check. Critical success: glitching value drops by 1. Success: works normally. Failure: item penalty of 5 to checks and DCs for this use. Critical failure: the item doesn't function and the actions are lost.</p>"
+          "glitching": {
+            "label": "Glitching",
+            "description": "<p>This item has the glitching condition. Each time it's used, attempt a DC 5 + glitching value flat check. Critical success: glitching value drops by 1. Success: works normally. Failure: item penalty equal to the glitching value to checks and DCs for this use. Critical failure: the item doesn't function and the actions are lost.</p>"
           }
         }
       }
