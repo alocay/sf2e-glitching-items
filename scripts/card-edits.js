@@ -1,5 +1,7 @@
 // Pure HTML helpers for editing system chat cards. No Foundry globals here.
 
+import { GLITCH_TRAIT, legacyValue } from "./glitch-data.js";
+
 const MINUS = "−";
 
 /** Regex matching a whole <button> element with the given data-action. */
@@ -32,7 +34,7 @@ export function appendNote(html, noteHtml) {
 
 // ---------------------------------------------------------------------------
 // Inline check links: <a class="inline-check" data-pf2-dc="20" data-item-uuid="…"
-//   data-pf2-traits="glitching-1,tech">…DC 20…</a>
+//   data-pf2-traits="glitching,tech">…DC 20…</a>
 // ---------------------------------------------------------------------------
 const ANCHOR_RE = /<a\b[^>]*>[\s\S]*?<\/a>/g;
 
@@ -46,22 +48,30 @@ function parseLink(anchor) {
   if (!/\bclass="[^"]*\binline-check\b/.test(openTag)) return null;
   const rawDc = attr(openTag, "data-pf2-dc");
   const dc = rawDc === null || rawDc === "" || !Number.isFinite(Number(rawDc)) ? null : Number(rawDc);
-  const traits = (attr(openTag, "data-pf2-traits") ?? "").split(",");
-  const g = traits.map((t) => t.trim().match(/^glitching-(\d+)$/)).find(Boolean);
-  return { dc, n: g ? Number(g[1]) : 0, itemUuid: attr(openTag, "data-item-uuid") };
+  const traits = (attr(openTag, "data-pf2-traits") ?? "").split(",").map((t) => t.trim());
+  const legacy = legacyValue(traits);
+  return {
+    dc,
+    glitching: legacy > 0 || traits.includes(GLITCH_TRAIT),
+    n: legacy || null,
+    itemUuid: attr(openTag, "data-item-uuid")
+  };
 }
 
 /** A link matches the item uuid when given, otherwise when it carries a glitching trait. */
 function linkMatches(link, itemUuid) {
-  return itemUuid ? link.itemUuid === itemUuid : link.n > 0;
+  return itemUuid ? link.itemUuid === itemUuid : link.glitching;
 }
 
-/** Inline check links that carry a Glitching N trait: [{ n, dc, itemUuid }]. */
+/**
+ * Inline check links that carry a glitching trait: [{ n, dc, itemUuid }].
+ * n is the value from a legacy "glitching-N" trait on the link, or null (the caller looks it up).
+ */
 export function glitchingLinks(html) {
   const out = [];
   for (const [anchor] of String(html ?? "").matchAll(ANCHOR_RE)) {
     const link = parseLink(anchor);
-    if (link?.n) out.push({ n: link.n, dc: link.dc, itemUuid: link.itemUuid });
+    if (link?.glitching) out.push({ n: link.n, dc: link.dc, itemUuid: link.itemUuid });
   }
   return out;
 }
