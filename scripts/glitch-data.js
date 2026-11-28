@@ -1,0 +1,55 @@
+// Pure rules for an item's glitching value. No Foundry globals here.
+// An item is glitching when it has the "glitching" trait. Its value is stored in
+// flags.sf2e-glitching-items.value. Older versions used Glitching 1-5 traits
+// ("glitching-N"), which are still read and converted.
+
+export const MODULE_ID = "sf2e-glitching-items";
+export const GLITCH_TRAIT = "glitching";
+
+const LEGACY_RE = /^glitching-(\d+)$/;
+const SUFFIX_RE = /\s*\(\s*glitching(?:[\s-]*\d+)?\s*\)\s*$/i;
+
+const isLegacy = (t) => LEGACY_RE.test(String(t));
+
+/** Highest N among legacy glitching-N traits, 0 if none. */
+export function legacyValue(traits) {
+  let n = 0;
+  for (const t of traits ?? []) {
+    const m = String(t).match(LEGACY_RE);
+    if (m) n = Math.max(n, Number(m[1]));
+  }
+  return n;
+}
+
+/** The item's glitching value: 0 when not glitching, otherwise at least 1. */
+export function readGlitch(traits, flagValue) {
+  const list = traits ?? [];
+  const legacy = legacyValue(list);
+  if (!list.includes(GLITCH_TRAIT) && !legacy) return 0;
+  if (Number.isInteger(flagValue) && flagValue > 0) return flagValue;
+  return legacy || 1;
+}
+
+/** Traits and flag value for an item set to glitching value n (n <= 0: not glitching). */
+export function glitchChanges(traits, n) {
+  const rest = (traits ?? []).filter((t) => !isLegacy(t));
+  const value = Math.floor(Number(n));
+  if (!(value >= 1)) return { traits: rest.filter((t) => t !== GLITCH_TRAIT), value: null };
+  if (!rest.includes(GLITCH_TRAIT)) rest.push(GLITCH_TRAIT);
+  return { traits: rest, value };
+}
+
+/** Update converting legacy glitching-N traits on item source data, or null if none. */
+export function migrateSource(source) {
+  const traits = source?.system?.traits?.value;
+  if (!Array.isArray(traits) || !traits.some(isLegacy)) return null;
+  const n = readGlitch(traits, source.flags?.[MODULE_ID]?.value);
+  const c = glitchChanges(traits, n);
+  return { "system.traits.value": c.traits, [`flags.${MODULE_ID}.value`]: c.value };
+}
+
+/** Keep " (Glitching N)" at the end of the name; removed when n is 0. */
+export function syncedName(name, n) {
+  const base = String(name ?? "").replace(SUFFIX_RE, "");
+  return n > 0 ? `${base} (Glitching ${n})` : base;
+}
