@@ -1,6 +1,6 @@
 # Glitching Items
 
-Automates the Starfinder 2e **glitching** condition on equipment. Give an item a Glitching trait, and each time it's used the module rolls the DC (5 + glitching value) flat check in chat.
+Automates the Starfinder 2e **glitching** condition on equipment. Give an item the Glitching trait and a glitching value, and each time it's used the module rolls the DC (5 + glitching value) flat check in chat.
 
 **Requires:** Foundry VTT v12–v14 and the SF2e system.
 
@@ -16,11 +16,21 @@ https://github.com/alocay/sf2e-glitching-items/releases/latest/download/module.j
 
 ### 1. Tag the item
 
-Add a **Glitching 1** to **Glitching 5** trait to the item. The module adds these traits to the weapon and equipment trait lists. Consumables and armor get them too.
+Add the **Glitching** trait to the item. The module adds it to the weapon and equipment trait lists. Consumables and armor get it too.
 
-![A frag grenade with the Glitching 1 trait](images/gltiched_item.png)
+![A frag grenade with the Glitching trait](images/gltiched_item.png)
 
-The item's name shows the value automatically, e.g. `Laser Rifle (Commercial) (Glitching 2)`, and updates when the trait changes or is removed.
+The item sheet then shows a glitching value control next to the traits:
+
+```
+Glitching [ 2 ] [−] [+]
+```
+
+The value starts at 1 and can be any number from 1 up, so effects like Amplify Glitch (+2 or +4) or Manipulate Glitch (±1) can be applied directly. Setting it to 0 (or pressing − at 1) removes the Glitching trait. Only the item's owners and the GM can change it.
+
+The item's name shows the value automatically, e.g. `Laser Rifle (Commercial) (Glitching 2)`, and updates when the value changes or the trait is removed.
+
+Items tagged with the Glitching 1–5 traits from older versions are converted to the Glitching trait with the same value when the GM loads the world, or when they're created (e.g. dragged in from a compendium).
 
 ### 2. Use the item
 
@@ -51,6 +61,8 @@ When an item's check is posted to chat (e.g. a glitching keypad lock's `DC 20 Co
 
 ![A keypad lock's check in chat, with the Roll Glitch Check button](images/item_use_roll_glitch_button.png)
 
+The check uses the item's glitching value. A check written by hand with no item behind it uses the value in its traits, e.g. `@Check[computers|dc:20|traits:glitching-3]` uses 3, and a plain `traits:glitching` uses 1.
+
 ### What counts as a use
 
 - Every attack roll gets a check.
@@ -60,7 +72,7 @@ When an item's check is posted to chat (e.g. a glitching keypad lock's `DC 20 Co
 
 ### Critical success
 
-The glitching value drops by 1: Glitching 2 becomes Glitching 1, and Glitching 1 is removed.
+The glitching value drops by 1: Glitching 2 becomes Glitching 1, and at Glitching 1 the Glitching trait is removed.
 
 - **Single item:** the item itself is lowered.
 - **Stack of reusable items:** the used one is split off into its own stack with the lower value. The rest stay glitching.
@@ -77,6 +89,15 @@ The glitching value drops by 1: Glitching 2 becomes Glitching 1, and Glitching 1
 |---|---|---|
 | Apply glitch results to cards | On | Failure lowers the DCs on the item's card; critical failure hides the item's buttons from players (GM still sees them). Off: results are only posted in chat. |
 | Consume on crit failures | On | A critical failure uses up a consumable (grenade), with a GM-only Restore button on the check card. Works whatever the setting above is. Off: the grenade stays. A Medpatch is still used up by the system, so its Restore button still appears. |
+
+## Macro API
+
+```js
+const api = game.modules.get("sf2e-glitching-items").api;
+api.getGlitch(item);          // the item's glitching value, 0 if it isn't glitching
+api.setGlitch(item, 4);       // set the value (0 removes the Glitching trait)
+api.adjustGlitch(item, 2);    // raise by 2 (adds the trait if needed); use a negative number to lower
+```
 
 ## License
 

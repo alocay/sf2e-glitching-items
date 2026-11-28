@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0
+- One **Glitching** trait replaces Glitching 1–5. The glitching value is set on the item sheet (`Glitching [ N ] [−] [+]`) and has no upper limit, so effects that raise or lower it (Amplify Glitch, Manipulate Glitch, Combat Hack) can be applied by hand.
+- Items with the old Glitching 1–5 traits are converted automatically, keeping their value, when the GM loads the world or when they're created (e.g. from a compendium).
+- Macro API: `game.modules.get("sf2e-glitching-items").api` with `getGlitch`, `setGlitch` and `adjustGlitch`.
+- Roll Glitch Check uses the item's glitching value. A hand-written check link uses its `glitching-N` trait if it has one, otherwise 1.
+
 ## 1.8.0
 - A failed check lowers the DCs on the item's card by the glitching value: the Area Fire or Auto-Fire save DC, and the item's check links.
 - A critical failure hides the item's save, damage, healing and check buttons on its card from players. The GM still sees them.
