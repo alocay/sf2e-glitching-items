@@ -15,6 +15,7 @@ import {
   lowerSaveDcLabel, isItemDescriptionCard, glitchingLinks, lowerInlineCheckDcs
 } from "./card-edits.js";
 import { MODULE_ID, readGlitch, glitchChanges, migrateSource, syncedName } from "./glitch-data.js";
+import { registerSheetControl } from "./sheet-control.js";
 
 const DEBOUNCE_MS = 4000;          // duplicate item/activation cards within this window count once
 const DELETED_CAP = 50;            // deleted glitching items remembered (until reload)
@@ -45,6 +46,7 @@ Hooks.once("init", () => {
 
   const mod = game.modules.get(MODULE_ID);
   if (mod) mod.api = { getGlitch, setGlitch, adjustGlitch };
+  registerSheetControl({ getGlitch, setGlitch, adjustGlitch });
 
   // v13+ passes an HTMLElement to renderChatMessageHTML; v12 passes jQuery to renderChatMessage.
   if (foundry.utils.isNewerVersion(game.version, "13")) {
