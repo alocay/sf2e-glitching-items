@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { glitchingLinks, lowerInlineCheckDcs } from "../scripts/card-edits.js";
+import { glitchingLinks, lowerInlineCheckDcs, hasGlitchingTrait } from "../scripts/card-edits.js";
 
 const link = (traits) =>
   `<p><a class="inline-check" data-pf2-dc="20" data-item-uuid="Actor.a.Item.b" data-pf2-traits="${traits}">DC 20 Computers</a></p>`;
@@ -26,4 +26,13 @@ test("lowerInlineCheckDcs: lowers glitching-trait links when no item is given", 
 test("lowerInlineCheckDcs: leaves non-glitching links alone when no item is given", () => {
   const html = link("tech");
   assert.equal(lowerInlineCheckDcs(html, 4, null), html);
+});
+
+test("hasGlitchingTrait: matches the glitching trait and legacy glitching-N in a trait list", () => {
+  assert.equal(hasGlitchingTrait("glitching,tech"), true);
+  assert.equal(hasGlitchingTrait("tech, glitching"), true);
+  assert.equal(hasGlitchingTrait("glitching-3,tech"), true);
+  assert.equal(hasGlitchingTrait("tech,glitchingish"), false);
+  assert.equal(hasGlitchingTrait(""), false);
+  assert.equal(hasGlitchingTrait(null), false);
 });

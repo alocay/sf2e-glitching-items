@@ -39,6 +39,17 @@ export function glitchChanges(traits, n) {
   return { traits: rest, value };
 }
 
+/**
+ * Item update setting the glitching value to n, built from the item's source data
+ * (not prepared data, so derived traits aren't written back). null when n isn't a number.
+ */
+export function glitchUpdate(source, n) {
+  const value = typeof n === "string" && n.trim() !== "" ? Number(n) : n;
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  const c = glitchChanges(source?.system?.traits?.value ?? [], value);
+  return { "system.traits.value": c.traits, [`flags.${MODULE_ID}.value`]: c.value };
+}
+
 /** Update converting legacy glitching-N traits on item source data, or null if none. */
 export function migrateSource(source) {
   const traits = source?.system?.traits?.value;

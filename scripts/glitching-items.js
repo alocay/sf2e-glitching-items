@@ -12,9 +12,9 @@
 // "Roll Glitch Check" button instead.
 
 import {
-  lowerSaveDcLabel, isItemDescriptionCard, glitchingLinks, lowerInlineCheckDcs
+  lowerSaveDcLabel, isItemDescriptionCard, glitchingLinks, lowerInlineCheckDcs, hasGlitchingTrait
 } from "./card-edits.js";
-import { MODULE_ID, readGlitch, glitchChanges, migrateSource, syncedName } from "./glitch-data.js";
+import { MODULE_ID, readGlitch, glitchChanges, glitchUpdate, migrateSource, syncedName } from "./glitch-data.js";
 import { registerSheetControl } from "./sheet-control.js";
 
 const DEBOUNCE_MS = 4000;          // duplicate item/activation cards within this window count once
@@ -71,15 +71,17 @@ function getGlitch(item) {
 /** Set the item's glitching value. 0 or less removes the Glitching trait. The name follows. */
 async function setGlitch(item, n) {
   if (!item || item.glitchDeleted) return;
-  const c = glitchChanges(item.system?.traits?.value ?? [], n);
-  await item.update({ "system.traits.value": c.traits, [`flags.${MODULE_ID}.value`]: c.value });
+  const update = glitchUpdate(item._source, n);
+  if (update) await item.update(update);
 }
 
 /** Raise (delta > 0) or lower (delta < 0) the item's glitching value. */
 async function adjustGlitch(item, delta) {
+  const d = typeof delta === "string" && delta.trim() !== "" ? Number(delta) : delta;
+  if (typeof d !== "number" || !Number.isFinite(d)) return;
   const n = getGlitch(item);
-  if (n === 0 && delta <= 0) return;
-  await setGlitch(item, n + delta);
+  if (n === 0 && d <= 0) return;
+  await setGlitch(item, n + d);
 }
 
 // Returns { n } for a glitching item, or null.
@@ -290,10 +292,11 @@ function onRenderMessage(message, root) {
  * itemUuid null (Roll Glitch Check): every glitching check link on the card.
  */
 function gmOnlyCritFailControls(root, itemUuid) {
-  const links = itemUuid
-    ? `a.inline-check[data-item-uuid="${CSS.escape(itemUuid)}"]`
-    : `a.inline-check[data-pf2-traits*="glitching-"]`;
-  root.querySelectorAll(`${CRIT_FAIL_BUTTONS}, ${links}`).forEach((el) => {
+  const controls = [...root.querySelectorAll(CRIT_FAIL_BUTTONS)];
+  for (const a of root.querySelectorAll("a.inline-check")) {
+    if (itemUuid ? a.dataset.itemUuid === itemUuid : hasGlitchingTrait(a.dataset.pf2Traits)) controls.push(a);
+  }
+  controls.forEach((el) => {
     if (!game.user.isGM) return el.remove();
     el.classList.add("glitching-gm-only");
     el.style.outline = "1px dashed var(--color-level-error, #c00)";
@@ -457,7 +460,7 @@ async function lowerItemGlitch(item, info) {
       const data = item.toObject();
       delete data._id;
       data.system.quantity = 1;
-      const c = glitchChanges(data.system.traits?.value ?? [], n - 1);
+      const c = glitchChanges(item._source.system?.traits?.value ?? [], n - 1);
       data.system.traits ??= {};
       data.system.traits.value = c.traits;
       foundry.utils.setProperty(data, `flags.${MODULE_ID}.value`, c.value);
@@ -520,16 +523,26 @@ async function migrateWorld() {
     if (updates.length) await Item.implementation.updateDocuments(updates);
     return updates.length;
   });
-  const actors = [...game.actors];
-  for (const scene of game.scenes) {
-    for (const token of scene.tokens) if (!token.actorLink && token.actor) actors.push(token.actor);
-  }
-  for (const actor of actors) {
+  for (const actor of game.actors) {
     await run(actor.name, async () => {
       const updates = updatesFor(actor.items);
       if (updates.length) await actor.updateEmbeddedDocuments("Item", updates);
       return updates.length;
     });
+  }
+  // Unlinked tokens: only items the token itself holds (its ActorDelta). Items it shares with
+  // its base actor were converted above; updating them here would copy them into the delta.
+  for (const scene of game.scenes) {
+    for (const token of scene.tokens) {
+      if (token.actorLink || !token.actor) continue;
+      const own = new Set((token.delta?.items ?? []).map((i) => i.id));
+      if (!own.size) continue;
+      await run(`${token.name} (${scene.name})`, async () => {
+        const updates = updatesFor(token.actor.items.filter((i) => own.has(i.id)));
+        if (updates.length) await token.actor.updateEmbeddedDocuments("Item", updates);
+        return updates.length;
+      });
+    }
   }
   if (count) console.log(`${MODULE_ID} | migrated ${count} glitching items`);
 }

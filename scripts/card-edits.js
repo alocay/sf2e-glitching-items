@@ -58,6 +58,12 @@ function parseLink(anchor) {
   };
 }
 
+/** Does a comma-separated trait list (data-pf2-traits) include glitching or a legacy glitching-N? */
+export function hasGlitchingTrait(traitsAttr) {
+  const traits = String(traitsAttr ?? "").split(",").map((t) => t.trim());
+  return traits.includes(GLITCH_TRAIT) || legacyValue(traits) > 0;
+}
+
 /** A link matches the item uuid when given, otherwise when it carries a glitching trait. */
 function linkMatches(link, itemUuid) {
   return itemUuid ? link.itemUuid === itemUuid : link.glitching;

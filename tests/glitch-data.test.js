@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readGlitch, glitchChanges, migrateSource, syncedName, legacyValue } from "../scripts/glitch-data.js";
+import { readGlitch, glitchChanges, migrateSource, syncedName, legacyValue, glitchUpdate } from "../scripts/glitch-data.js";
 
 test("readGlitch: not glitching without a glitching trait", () => {
   assert.equal(readGlitch([], undefined), 0);
@@ -69,4 +69,20 @@ test("syncedName: shows the value as a suffix", () => {
   assert.equal(syncedName("Battery (Glitching 2)", 6), "Battery (Glitching 6)");
   assert.equal(syncedName("Battery (Glitching)", 0), "Battery");
   assert.equal(syncedName("Battery", 1), "Battery (Glitching 1)");
+});
+
+test("glitchUpdate: builds the update from the item's source traits", () => {
+  const source = { system: { traits: { value: ["tech", "glitching-2"] } } };
+  assert.deepEqual(glitchUpdate(source, 5), {
+    "system.traits.value": ["tech", "glitching"],
+    "flags.sf2e-glitching-items.value": 5
+  });
+});
+
+test("glitchUpdate: numeric strings are numbers, anything else is no update", () => {
+  const source = { system: { traits: { value: ["glitching"] } } };
+  assert.equal(glitchUpdate(source, "3")["flags.sf2e-glitching-items.value"], 3);
+  assert.equal(glitchUpdate(source, undefined), null);
+  assert.equal(glitchUpdate(source, "abc"), null);
+  assert.equal(glitchUpdate(source, NaN), null);
 });
