@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.0.1
+- Updated the module description.
+
 ## 2.0.0
 - One **Glitching** trait replaces Glitching 1–5. The glitching value is set on the item sheet (`Glitching [ N ] [−] [+]`) and has no upper limit, so effects that raise or lower it (Amplify Glitch, Manipulate Glitch, Combat Hack) can be applied by hand.
 - Items with the old Glitching 1–5 traits are converted automatically, keeping their value, when the GM loads the world or when they're created (e.g. from a compendium).
