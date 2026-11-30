@@ -20,11 +20,9 @@ Add the **Glitching** trait to the item. The module adds it to the weapon and eq
 
 ![A frag grenade with the Glitching trait](images/gltiched_item.png)
 
-The item sheet then shows a glitching value control next to the traits:
+The item sheet then shows a glitching value control at the bottom of the item summary column, under Price:
 
-```
-Glitching [ 2 ] [−] [+]
-```
+![The Glitching value control under Price in the item summary](images/item_summary.png)
 
 The value starts at 1 and can be any number from 1 up, so effects like Amplify Glitch (+2 or +4) or Manipulate Glitch (±1) can be applied directly. Setting it to 0 (or pressing − at 1) removes the Glitching trait. Only the item's owners and the GM can change it.
 
