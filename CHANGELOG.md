@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.0
+- Shields can have the Glitching trait.
+- Raising a glitching shield rolls the check. Failure: item penalty to AC equal to the glitching value while it's raised. Critical failure: the shield isn't raised. Critical success: the glitching value drops by 1.
+
 ## 2.0.1
 - Updated the module description.
 

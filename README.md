@@ -16,7 +16,7 @@ https://github.com/alocay/sf2e-glitching-items/releases/latest/download/module.j
 
 ### 1. Tag the item
 
-Add the **Glitching** trait to the item. The module adds it to the weapon and equipment trait lists. Consumables and armor get it too.
+Add the **Glitching** trait to the item. The module adds it to the weapon, shield and equipment trait lists. Consumables and armor get it too.
 
 ![A frag grenade with the Glitching trait](images/gltiched_item.png)
 
@@ -64,9 +64,18 @@ The check uses the item's glitching value. A check written by hand with no item 
 ### What counts as a use
 
 - Every attack roll gets a check.
+- Raising a glitching shield (Raise a Shield) gets a check.
 - Damage rolls never get a check. They're part of the Strike or Area Fire that already got one.
 - Saves against the item, damage taken by targets, and cards posted by other creatures are ignored.
 - Posting an item to chat just to show its description isn't a use.
+
+### Shields
+
+Raise a Shield rolls the check when the shield is raised. With **Apply glitch results to cards** on:
+
+- **Failure:** an item penalty to AC equal to the glitching value, until the shield is lowered.
+- **Critical failure:** the shield is lowered again; it isn't raised.
+- **Critical success:** the shield's glitching value drops by 1.
 
 ### Critical success
 
@@ -79,7 +88,7 @@ The glitching value drops by 1: Glitching 2 becomes Glitching 1, and at Glitchin
 
 - The check is rolled after the attack card appears, so adjust a Strike's attack by hand on a failure or critical failure.
 - Changing a card made by another player needs the GM online (or that player).
-- Shields aren't covered.
+- Shield Block doesn't roll a check.
 
 ## Settings
 

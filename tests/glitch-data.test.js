@@ -86,3 +86,21 @@ test("glitchUpdate: numeric strings are numbers, anything else is no update", ()
   assert.equal(glitchUpdate(source, "abc"), null);
   assert.equal(glitchUpdate(source, NaN), null);
 });
+
+import { isRaiseShieldEffect, shieldPenaltyRule } from "../scripts/glitch-data.js";
+
+test("isRaiseShieldEffect: by compendium source, slug or raised-shield rule", () => {
+  assert.equal(isRaiseShieldEffect({ type: "effect", _stats: { compendiumSource: "Compendium.sf2e.equipment-effects.Item.2YgXoHvJfrDHucMr" } }), true);
+  assert.equal(isRaiseShieldEffect({ type: "effect", system: { slug: "raise-a-shield" } }), true);
+  assert.equal(isRaiseShieldEffect({ type: "effect", system: { rules: [{ key: "ActiveEffectLike", path: "system.attributes.shield.raised", value: true }] } }), true);
+});
+
+test("isRaiseShieldEffect: other items and effects are not", () => {
+  assert.equal(isRaiseShieldEffect({ type: "shield", system: { slug: "raise-a-shield" } }), false);
+  assert.equal(isRaiseShieldEffect({ type: "effect", system: { slug: "parry", rules: [] } }), false);
+  assert.equal(isRaiseShieldEffect(null), false);
+});
+
+test("shieldPenaltyRule: item penalty to AC equal to the value", () => {
+  assert.deepEqual(shieldPenaltyRule(3), { key: "FlatModifier", selector: "ac", type: "item", value: -3, label: "Glitching 3", slug: "glitching" });
+});

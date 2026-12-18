@@ -59,6 +59,26 @@ export function migrateSource(source) {
   return { "system.traits.value": c.traits, [`flags.${MODULE_ID}.value`]: c.value };
 }
 
+/** Effect: Raise a Shield (compendium id in both PF2e and SF2e). */
+const RAISE_SHIELD_ID = "2YgXoHvJfrDHucMr";
+
+/**
+ * Whether item source data is the Raise a Shield effect: by compendium source, slug,
+ * or a rule that sets the shield as raised.
+ */
+export function isRaiseShieldEffect(source) {
+  if (source?.type !== "effect") return false;
+  const from = String(source._stats?.compendiumSource ?? source.flags?.core?.sourceId ?? "");
+  if (from.endsWith(`.Item.${RAISE_SHIELD_ID}`)) return true;
+  if (["raise-a-shield", "effect-raise-a-shield"].includes(source.system?.slug)) return true;
+  return (source.system?.rules ?? []).some((r) => r?.path === "system.attributes.shield.raised" && r?.value === true);
+}
+
+/** Rule added to a raised shield's effect on a failed check: an item penalty to AC. */
+export function shieldPenaltyRule(n) {
+  return { key: "FlatModifier", selector: "ac", type: "item", value: -n, label: `Glitching ${n}`, slug: "glitching" };
+}
+
 /** Keep " (Glitching N)" at the end of the name; removed when n is 0. */
 export function syncedName(name, n) {
   const base = String(name ?? "").replace(SUFFIX_RE, "");

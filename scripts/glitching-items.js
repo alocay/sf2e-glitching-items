@@ -10,11 +10,15 @@
 //    a GM-only Restore button.
 // Cards the module can't treat as a use (an item's check posted to chat) get a
 // "Roll Glitch Check" button instead.
+// Raising a glitching shield is a use too: failure gives an AC penalty while it's raised,
+// critical failure lowers it again.
 
 import {
   lowerSaveDcLabel, isItemDescriptionCard, glitchingLinks, lowerInlineCheckDcs, hasGlitchingTrait
 } from "./card-edits.js";
-import { MODULE_ID, readGlitch, glitchChanges, glitchUpdate, migrateSource, syncedName } from "./glitch-data.js";
+import {
+  MODULE_ID, readGlitch, glitchChanges, glitchUpdate, migrateSource, syncedName, isRaiseShieldEffect, shieldPenaltyRule
+} from "./glitch-data.js";
 import { registerSheetControl } from "./sheet-control.js";
 
 const DEBOUNCE_MS = 4000;          // duplicate item/activation cards within this window count once
@@ -29,7 +33,7 @@ const CRIT_FAIL_BUTTONS = ".damage-application, [data-action='roll-area-save'], 
 Hooks.once("init", () => {
   game.settings.register(MODULE_ID, "modifyCards", {
     name: "Apply glitch results to cards",
-    hint: "On a failure, lower the DCs on the item's card. On a critical failure, remove the item's save, damage, healing and check buttons. When off, results are only posted in chat.",
+    hint: "On a failure, lower the DCs on the item's card. On a critical failure, remove the item's save, damage, healing and check buttons. For a raised shield: a failure gives an AC penalty while it's raised, a critical failure lowers it. When off, results are only posted in chat.",
     scope: "world",
     config: true,
     type: Boolean,
@@ -437,6 +441,59 @@ async function applyManualResult(checkMessage) {
   } catch (err) {
     console.error(`${MODULE_ID} | couldn't apply the glitch check`, err);
   }
+}
+
+// ---------------------------------------------------------------------------
+// Raise a Shield. The system adds "Effect: Raise a Shield" to the actor; that is the use.
+// (The action's chat card has no item on it and is only posted in combat.)
+// ---------------------------------------------------------------------------
+Hooks.on("createItem", async (effect, _options, userId) => {
+  if (userId !== game.user.id) return;
+  if (!isRaiseShieldEffect(effect._source)) return;
+  const shield = raisedShield(effect.actor);
+  const info = glitchInfo(shield);
+  if (!info) return;
+
+  const key = shield.uuid;
+  const now = Date.now();
+  if (now - (recent.get(key) ?? 0) < DEBOUNCE_MS) return;
+  recent.set(key, now);
+
+  const n = info.n;
+  const { roll, dc, deg, outcome } = await rollCheck(n);
+  const name = foundry.utils.escapeHTML(shield.name);
+  const notes = [];
+  const apply = setting("modifyCards");
+
+  try {
+    if (deg === 1 && apply) {
+      await effect.update({ "system.rules": [...(effect._source.system?.rules ?? []), shieldPenaltyRule(n)] });
+      notes.push(`−${n} item penalty to AC while the shield is raised.`);
+    } else if (deg === 0 && apply) {
+      await effect.delete();
+      notes.push("The shield isn't raised.");
+    }
+  } catch (err) {
+    console.error(`${MODULE_ID} | couldn't apply the glitch to the raised shield`, err);
+  }
+  if (deg === 3 && shield.isOwner && (shield.system?.quantity ?? 1) === 1) {
+    notes.push(n > 1 ? `Lowered to Glitching ${n - 1}.` : "No longer glitching.");
+  }
+
+  await roll.toMessage({
+    speaker: ChatMessage.getSpeaker({ actor: effect.actor }),
+    flavor: checkFlavor({ n, name, dc, outcome, notes }),
+    flags: { [MODULE_ID]: { check: true } }
+  });
+
+  if (deg === 3 && shield.isOwner) await lowerItemGlitch(shield, info);
+});
+
+/** The shield being raised: the one the system tracks as the actor's shield, else the held one. */
+function raisedShield(actor) {
+  if (!actor) return null;
+  const id = actor.system?.attributes?.shield?.itemId;
+  return (id && actor.items.get(id)) || actor.heldShield || null;
 }
 
 // ---------------------------------------------------------------------------
